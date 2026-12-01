@@ -17,4 +17,4 @@ Sandboxes are remote Linux VMs from Studio's `sandbox_*` MCP tools. Each session
 
 `id` defaults to the session's latest sandbox. Report the sandbox id and any URLs you open.
 
-Providers: `boat` (boat.dev VMs, desktop, public URLs) and `aws` (Lambda MicroVMs: suspend/resume, up to 8 h; `sandbox_url` returns the endpoint plus auth headers, so use curl, not the web panel). `sandbox_create` uses the default unless you pass `provider`.
+Providers: `boat` (boat.dev VMs, desktop, public URLs) and `aws` (Lambda MicroVMs: suspend/resume, up to 8 h; `sandbox_url` returns the endpoint plus auth headers, so use curl, not the web panel) and `modal` (modal.com gVisor containers, up to 24 h; stop snapshots the filesystem and resume restores it, processes don't survive; `sandbox_url` returns a token link that opens in the web panel). `sandbox_create` uses the default unless you pass `provider`.

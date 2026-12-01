@@ -53,7 +53,7 @@ struct BoatProvider: SandboxProvider {
 
     var installed: Bool { binary != nil }
 
-    private static func which(_ name: String) -> String? {
+    static func which(_ name: String) -> String? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh")
         p.arguments = ["-l", "-c", "command -v \(name)"]
@@ -176,7 +176,8 @@ struct BoatProvider: SandboxProvider {
 final class SandboxRegistry: ObservableObject {
     let boat = BoatProvider()
     let aws = AWSMicroVMProvider()
-    var all: [SandboxProvider] { [boat, aws] }
+    let modal = ModalProvider()
+    var all: [SandboxProvider] { [boat, aws, modal] }
 
     /// Installed, set up and switched on in Settings.
     func usable(_ p: SandboxProvider) -> Bool {
@@ -191,9 +192,10 @@ final class SandboxRegistry: ObservableObject {
     }
     func provider(named n: String?) -> SandboxProvider? { n.flatMap { n in all.first { $0.id == n } } }
 
-    /// The provider that owns a sandbox, from its id ("bx_…" is Boat, "microvm-…" / "mvm-…" is AWS).
+    /// The provider that owns a sandbox, from its id ("bx_…" is Boat, "microvm-…" / "mvm-…" is AWS, "modal-…" is Modal).
     func provider(for id: String) -> SandboxProvider {
         if let p = info[id]?.provider, let match = all.first(where: { $0.id == p }) { return match }
+        if id.hasPrefix("modal-") { return modal }
         return id.hasPrefix("microvm-") || id.hasPrefix("mvm-") ? aws : boat
     }
     /// session key (Claude session id, or "tab:<uuid>" before it has one) → sandbox ids, newest last

@@ -668,12 +668,14 @@ private struct SandboxSettings: View {
             Group_(title: "Providers")
             providerCard
             AWSProviderCard(provider: registry.aws)
+            ModalProviderCard(provider: registry.modal)
             Row(title: "Default provider", detail: "Where new sandboxes go unless Claude or you pick one.") {
                 Picker("", selection: $defaultProvider) {
                     Text("Boat").tag("boat")
                     Text("AWS Lambda MicroVMs").tag("aws")
+                    Text("Modal").tag("modal")
                 }
-                .labelsHidden().pickerStyle(.segmented).frame(width: 300)
+                .labelsHidden().pickerStyle(.segmented).frame(width: 380)
             }
 
             Group_(title: "When Claude uses sandboxes")
@@ -694,7 +696,7 @@ private struct SandboxSettings: View {
                 }
                 .labelsHidden().fixedSize()
             }
-            Row(title: "Auto-stop after", detail: "Stops (and snapshots) an idle sandbox so it doesn't keep billing. 0 uses Boat's default.") {
+            Row(title: "Auto-stop after", detail: "Stops (and snapshots) an idle sandbox so it doesn't keep billing; Modal deletes it instead. 0 uses Boat's default.") {
                 Stepper(ttl == 0 ? "Boat default" : "\(ttl) min", value: $ttl, in: 0...1440, step: 15)
             }
             Row(title: "Environment", detail: "A named Boat environment (repos, env vars, secrets). Empty uses your default.") {
@@ -840,6 +842,69 @@ private struct AWSProviderCard: View {
         if !profile.isEmpty { env += " AWS_PROFILE=\(profile)" }
         if !region.isEmpty { env += " AWS_REGION=\(region)" }
         runInTerminal("\(env) bash '\(dir)/setup.sh'")
+    }
+
+    private func runInTerminal(_ cmd: String) {
+        let escaped = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let script = "tell application \"Terminal\" to do script \"\(escaped)\"\ntell application \"Terminal\" to activate"
+        NSAppleScript(source: script)?.executeAndReturnError(nil)
+    }
+}
+
+/// Modal: the modal CLI's profile and sign-in.
+private struct ModalProviderCard: View {
+    let provider: ModalProvider
+    @AppStorage("sandbox.modal.enabled") private var enabled = true
+    @State private var profile: String?
+    @State private var checking = false
+    @State private var checked = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: "cube").font(.system(size: 22)).foregroundStyle(.secondary).frame(width: 34)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text("Modal").font(.system(size: 14, weight: .semibold))
+                    Text("modal.com · gVisor containers · up to 24 h").font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                Group {
+                    if !provider.installed { Text("The modal CLI isn't installed (pip install modal).") }
+                    else if checking && profile == nil { Text("Checking credentials…") }
+                    else if let profile { Text("Modal profile \(profile)") }
+                    else { Text("Not signed in. Run `modal setup`.") }
+                }
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    if !provider.installed {
+                        Button("Get Modal…") { NSWorkspace.shared.open(URL(string: "https://modal.com/docs/guide")!) }
+                    } else {
+                        if profile == nil && !checking { Button("Sign In…") { runInTerminal("\(provider.cli ?? "modal") setup") } }
+                        Button("Dashboard") { NSWorkspace.shared.open(URL(string: "https://modal.com/apps")!) }
+                        Button("Refresh") { Task { await check() } }
+                    }
+                }
+                .padding(.top, 2)
+            }
+            Spacer()
+            // Off while Modal isn't connected (the stored choice comes back once it is).
+            let connected = provider.installed && (profile != nil || !checked)
+            StudioToggle(isOn: Binding(get: { enabled && connected }, set: { enabled = $0 }))
+                .disabled(!connected)
+                .help(!connected ? "Sign in to Modal to use its sandboxes"
+                      : enabled ? "Sessions can use Modal sandboxes" : "Modal sandboxes are turned off")
+        }
+        .padding(14)
+        .background(SwiftUI.Color(nsColor: Theme.chrome))
+        .overlay(Rectangle().stroke(SwiftUI.Color(nsColor: Theme.paneDivider), lineWidth: 1))
+        .padding(.top, 8)
+        .task { await check() }
+    }
+
+    private func check() async {
+        checking = true
+        profile = (await provider.status())?["account"] as? String
+        checking = false
+        checked = true
     }
 
     private func runInTerminal(_ cmd: String) {

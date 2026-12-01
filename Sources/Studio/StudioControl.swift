@@ -538,7 +538,7 @@ final class StudioControl {
         guard let store else { throw ControlError(message: "Studio isn't ready") }
         let reg = store.sandboxes
         guard !reg.available.isEmpty else {
-            throw ControlError(message: "No sandbox provider is set up: install and sign in to the boat CLI (https://boat.dev), or set up AWS Lambda MicroVMs in Settings (⌘, → Sandboxes).")
+            throw ControlError(message: "No sandbox provider is set up: install and sign in to the boat CLI (https://boat.dev), set up AWS Lambda MicroVMs, or install and sign in to the modal CLI (modal setup). See Settings (⌘, → Sandboxes).")
         }
         let policy = Pref.string(Pref.sandboxPolicy) ?? "auto"   // default: use sandboxes when helpful
         let model = callerTab.flatMap(window(showing:)) ?? lastActive ?? models.first
